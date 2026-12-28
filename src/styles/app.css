@@ -1,0 +1,226 @@
+:root {
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: #14161a;
+  color: #d6dae0;
+  font: 13px/1.5 -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+}
+
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+/* ---------- 工具栏 ---------- */
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  background: #1b1e24;
+  border-bottom: 1px solid #2a2f38;
+}
+
+.toolbar button {
+  padding: 5px 12px;
+  border: 1px solid #3a4150;
+  border-radius: 4px;
+  background: #232830;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.toolbar button:hover {
+  background: #2b323d;
+}
+
+.toolbar button.primary {
+  background: #2d6cdf;
+  border-color: #2d6cdf;
+  color: #fff;
+}
+
+.toolbar button.primary:hover {
+  background: #3a7cf0;
+}
+
+.hidden-input {
+  display: none;
+}
+
+.toolbar-file {
+  font-weight: 600;
+}
+
+.toolbar-hint,
+.toolbar-stat {
+  color: #8b93a1;
+}
+
+.toolbar-error {
+  color: #ff6b6b;
+}
+
+.toolbar-warning {
+  color: #f2b544;
+}
+
+.progress-track {
+  display: inline-block;
+  width: 160px;
+  height: 6px;
+  border-radius: 3px;
+  background: #2a2f38;
+  overflow: hidden;
+}
+
+.progress-bar {
+  display: block;
+  height: 100%;
+  background: #2d6cdf;
+  transition: width 0.15s linear;
+}
+
+/* ---------- 日志列表 ---------- */
+
+.workspace {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.log-list {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.log-header,
+.log-row {
+  display: grid;
+  grid-template-columns: 176px 64px 150px minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+  padding: 0 8px;
+}
+
+.log-header {
+  height: 28px;
+  /* 预留滚动条宽度，保证表头与行内容列对齐 */
+  padding-right: 20px;
+  background: #1b1e24;
+  border-bottom: 1px solid #2a2f38;
+  color: #8b93a1;
+  font-weight: 600;
+}
+
+.log-viewport {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow-y: scroll;
+  overflow-x: hidden;
+  /* 不加 size containment：高度由 flex 约束，避免 clientHeight 初始为 0 */
+  contain: content;
+}
+
+.log-canvas {
+  position: relative;
+}
+
+.log-row {
+  position: absolute;
+  left: 0;
+  right: 0;
+  white-space: nowrap;
+}
+
+.log-row > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.log-time {
+  color: #8b93a1;
+  font-variant-numeric: tabular-nums;
+}
+
+.log-level {
+  font-weight: 600;
+}
+
+.log-level-0 {
+  color: #ff6b6b;
+}
+
+.log-level-1 {
+  color: #f2b544;
+}
+
+.log-level-2 {
+  color: #59b0ff;
+}
+
+.log-level-3 {
+  color: #8b93a1;
+}
+
+.log-message {
+  color: #c8cdd6;
+}
+
+/* ---------- 空态与拖拽 ---------- */
+
+.empty-state {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  text-align: center;
+  padding: 24px;
+}
+
+.empty-title {
+  margin: 0;
+  font-size: 15px;
+  color: #c8cdd6;
+}
+
+.empty-hint {
+  margin: 0;
+  color: #8b93a1;
+}
+
+.drop-overlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(20, 22, 26, 0.75);
+  border: 2px dashed #2d6cdf;
+  color: #c8cdd6;
+  font-size: 16px;
+  pointer-events: none;
+  z-index: 10;
+}
