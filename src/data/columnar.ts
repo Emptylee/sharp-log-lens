@@ -14,6 +14,9 @@ export type LevelCode = 0 | 1 | 2 | 3;
 
 export const LEVEL_LABELS = ['ERROR', 'WARN', 'INFO', 'DEBUG'] as const;
 
+/** 级别配色：与 styles/app.css 的 .log-level-* 保持一致，供 ECharts / 构成条复用 */
+export const LEVEL_COLORS = ['#ff6b6b', '#f2b544', '#59b0ff', '#8b93a1'] as const;
+
 export interface ColumnStore {
   count: number;
   /** epoch ms；NaN 表示该行无有效时间戳 */
