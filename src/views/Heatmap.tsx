@@ -9,7 +9,20 @@ import { useSelectionStore } from '../store/selectionStore';
 import { useChart } from '../charts/useChart';
 import { formatBucketLabel } from './format';
 
+// 守门人：零命中时只显示空态，不渲染一张空白坐标图（checklist C-05）
 export function Heatmap({ heatmap }: { heatmap: HeatmapData }) {
+  if (heatmap.cells.length === 0) {
+    return (
+      <section className="panel">
+        <h2 className="panel-title">服务 × 时间（错误数 Top 10）</h2>
+        <p className="panel-empty">当前过滤条件下无日志</p>
+      </section>
+    );
+  }
+  return <HeatmapChart heatmap={heatmap} />;
+}
+
+function HeatmapChart({ heatmap }: { heatmap: HeatmapData }) {
   const setService = useFilterStore((s) => s.setService);
   const setTimeRange = useFilterStore((s) => s.setTimeRange);
   const selection = useSelectionStore((s) => s.selection);

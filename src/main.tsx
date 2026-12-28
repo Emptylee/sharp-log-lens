@@ -1,6 +1,8 @@
 import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { useDatasetStore } from './store/datasetStore';
+import { selectFilterState, useFilterStore } from './store/filterStore';
+import { useSelectionStore } from './store/selectionStore';
 import { useViewData } from './data/view-model';
 import { FilterPanel } from './views/FilterPanel';
 import { Heatmap } from './views/Heatmap';
@@ -45,9 +47,17 @@ function useWindowDrop(onFile: (file: File) => void): boolean {
 
 function App() {
   const load = useDatasetStore((s) => s.load);
+  const store = useDatasetStore((s) => s.store);
+  const filter = useFilterStore(selectFilterState);
+  const clearSelection = useSelectionStore((s) => s.clear);
   const dragging = useWindowDrop(load);
   // 所有视图共用同一份派生数据（spec §5.6）
   const view = useViewData();
+
+  // 数据或过滤条件一变，旧的选中行可能已不在命中集内，清掉以免高亮过期（AC-7.1）
+  useEffect(() => {
+    clearSelection();
+  }, [store, filter, clearSelection]);
 
   return (
     <div className="app">

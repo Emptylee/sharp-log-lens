@@ -10,7 +10,21 @@ import { useSelectionStore } from '../store/selectionStore';
 import { useChart } from '../charts/useChart';
 import { formatBucketLabel } from './format';
 
+// 守门人：零命中时只显示空态，不渲染一张空白坐标图（checklist C-05）
 export function Histogram({ histogram }: { histogram: TimeBucket[] }) {
+  const total = histogram.reduce((sum, bucket) => sum + bucket.total, 0);
+  if (total === 0) {
+    return (
+      <section className="panel">
+        <h2 className="panel-title">时间直方图</h2>
+        <p className="panel-empty">当前过滤条件下无日志</p>
+      </section>
+    );
+  }
+  return <HistogramChart histogram={histogram} />;
+}
+
+function HistogramChart({ histogram }: { histogram: TimeBucket[] }) {
   const setTimeRange = useFilterStore((s) => s.setTimeRange);
   const selectedBucket = useSelectionStore((s) => s.selection?.bucket ?? -1);
 
