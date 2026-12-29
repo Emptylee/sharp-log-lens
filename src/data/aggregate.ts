@@ -103,7 +103,17 @@ export interface ServiceRank {
   errorCount: number;
 }
 
-/** 按错误数取 Top 服务；并列时按日志量，保证列表非空（spec §5.5） */
+/** 排序口径：错误数降序 → 日志量降序；只保留有命中的服务，保证列表非空（spec §5.5） */
+function rankServices(store: ColumnStore, counts: Int32Array, errors: Int32Array, limit: number): ServiceRank[] {
+  const ranks: ServiceRank[] = [];
+  for (let s = 0; s < store.serviceNames.length; s++) {
+    if (counts[s] > 0) ranks.push({ name: store.serviceNames[s], count: counts[s], errorCount: errors[s] });
+  }
+  ranks.sort((a, b) => b.errorCount - a.errorCount || b.count - a.count);
+  return ranks.slice(0, limit);
+}
+
+/** 按错误数取 Top 服务（spec §5.5） */
 export function topServices(store: ColumnStore, hits: HitResult, limit = TOP_SERVICES): ServiceRank[] {
   const n = store.serviceNames.length;
   const counts = new Int32Array(n);
@@ -116,12 +126,33 @@ export function topServices(store: ColumnStore, hits: HitResult, limit = TOP_SER
     if (store.levels[i] === LEVEL_ERROR) errors[s]++;
   }
 
-  const ranks: ServiceRank[] = [];
-  for (let s = 0; s < n; s++) {
-    if (counts[s] > 0) ranks.push({ name: store.serviceNames[s], count: counts[s], errorCount: errors[s] });
+  return rankServices(store, counts, errors, limit);
+}
+
+/**
+ * 单个时间桶内的 Top 服务（FR-020 / T501）。
+ * 与 topServices 共用排序口径，便于把「本桶」和「全局」两张榜对照着看。
+ */
+export function topServicesInBucket(
+  store: ColumnStore,
+  hits: HitResult,
+  layout: BucketLayout,
+  bucket: number,
+  limit = 6,
+): ServiceRank[] {
+  const n = store.serviceNames.length;
+  const counts = new Int32Array(n);
+  const errors = new Int32Array(n);
+
+  for (let k = 0; k < hits.hitCount; k++) {
+    const i = hits.indices[k];
+    if (bucketIndex(store.timestamps[i], layout) !== bucket) continue;
+    const s = store.serviceIds[i];
+    counts[s]++;
+    if (store.levels[i] === LEVEL_ERROR) errors[s]++;
   }
-  ranks.sort((a, b) => b.errorCount - a.errorCount || b.count - a.count);
-  return ranks.slice(0, limit);
+
+  return rankServices(store, counts, errors, limit);
 }
 
 export interface ServiceTimeCell {
@@ -144,6 +175,8 @@ export interface HeatmapData {
   cells: ServiceTimeCell[];
   /** 供 visualMap 定标 */
   maxErrorRate: number;
+  /** 日志量口径的定标（FR-022：热力图可在「错误率 / 日志量」间切换） */
+  maxCount: number;
 }
 
 export function aggregateHeatmap(
@@ -171,6 +204,7 @@ export function aggregateHeatmap(
 
   const cells: ServiceTimeCell[] = [];
   let maxErrorRate = 0;
+  let maxCount = 0;
   for (let row = 0; row < services.length; row++) {
     const base = row * layout.count;
     for (let b = 0; b < layout.count; b++) {
@@ -179,6 +213,7 @@ export function aggregateHeatmap(
       const errorCount = cellErrors[base + b];
       const errorRate = errorCount / count;
       if (errorRate > maxErrorRate) maxErrorRate = errorRate;
+      if (count > maxCount) maxCount = count;
       cells.push({
         service: services[row],
         serviceIndex: row,
@@ -191,7 +226,7 @@ export function aggregateHeatmap(
     }
   }
 
-  return { services, layout, cells, maxErrorRate };
+  return { services, layout, cells, maxErrorRate, maxCount };
 }
 
 // ---------------------------------------------------------------------------

@@ -18,6 +18,7 @@ import {
   bucketLayout,
   chooseBucketCount,
   topServices,
+  topServicesInBucket,
   type BucketLayout,
 } from './aggregate';
 import type { HitResult } from './filter';
@@ -109,6 +110,24 @@ describe('Top 服务', () => {
   });
 });
 
+describe('单桶 Top 服务', () => {
+  it('只统计该桶内的命中行，无时间戳的行不计入（AC-10.1）', () => {
+    // 桶 0 覆盖 ts 0~199：api 两条（无时间戳的那条 api 不算）
+    expect(topServicesInBucket(store, hits, layout, 0)).toEqual([{ name: 'api', count: 2, errorCount: 1 }]);
+    // 桶 1 覆盖 ts 200~399：web 三条、两条 ERROR
+    expect(topServicesInBucket(store, hits, layout, 1)).toEqual([{ name: 'web', count: 3, errorCount: 2 }]);
+  });
+
+  it('limit 生效', () => {
+    expect(topServicesInBucket(store, hits, layout, 1, 0)).toEqual([]);
+  });
+
+  it('桶内无命中时返回空数组，不报错', () => {
+    const empty: HitResult = { indices: new Uint32Array(0), hitCount: 0, errorCount: 0 };
+    expect(topServicesInBucket(store, empty, layout, 0)).toEqual([]);
+  });
+});
+
 describe('服务 × 时间热力图', () => {
   it('只保留有数据的格子，并给出最大错误率定标', () => {
     const data = aggregateHeatmap(store, hits, layout, ['web', 'api']);
@@ -123,6 +142,8 @@ describe('服务 × 时间热力图', () => {
     expect(web?.errorRate).toBeCloseTo(2 / 3);
     expect(api).toMatchObject({ serviceIndex: 1, bucketIndex: 0, count: 2, errorCount: 1, errorRate: 0.5 });
     expect(data.maxErrorRate).toBeCloseTo(2 / 3);
+    // 日志量口径的定标：web 在桶 1 的 3 条是最大单元（FR-022）
+    expect(data.maxCount).toBe(3);
   });
 
   it('传入不在 Top 列表中的服务不会产生格子', () => {

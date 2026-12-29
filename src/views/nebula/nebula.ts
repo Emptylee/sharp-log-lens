@@ -1,4 +1,4 @@
-// 星云导航器 · three.js 场景（T302~T304 / FR-015 / AC-8.1、AC-8.3、AC-8.4）
+// 星云导航器 · three.js 场景（T302~T304 / FR-015 / AC-8.1、AC-8.3、AC-8.4；T502 / FR-021）
 //
 // 懒加载边界：本模块是 `NebulaHost` 里 `import('./nebula')` 的目标，
 // 与它依赖的 three.js 一起被打进独立 chunk，不进入首屏主包（FR-016 / AC-8.2）。
@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DObject, CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
-import type { HeatmapData } from '../../data/aggregate';
+import type { HeatmapData, ServiceTimeCell } from '../../data/aggregate';
 import { formatBucketLabel } from '../format';
 
 export type NebulaPreset = 'time' | 'service' | 'severity' | 'reset';
@@ -190,6 +190,14 @@ export function createNebula(container: HTMLElement, onPick: (pick: NebulaPick) 
   marquee.style.display = 'none';
   container.appendChild(marquee);
 
+  // hover 拾取提示（T502 / FR-021）：直接操作 DOM，不走 React，
+  // 免得 pointermove（可达 60+ Hz）触发组件重渲染。
+  // 用 textContent + white-space:pre-line 而不是 innerHTML：内容来自日志，不做拼接注入。
+  const tooltip = document.createElement('div');
+  tooltip.className = 'nebula-tooltip';
+  tooltip.style.display = 'none';
+  container.appendChild(tooltip);
+
   let cells: HeatmapData['cells'] = [];
   let services: string[] = [];
   let layout: HeatmapData['layout'] = { start: 0, width: 1, count: 1 };
@@ -284,6 +292,7 @@ export function createNebula(container: HTMLElement, onPick: (pick: NebulaPick) 
     cloud.geometry = geometry;
 
     buildLabels(heatmap);
+    hideTooltip(); // 数据换了，旧提示里的格子可能已不存在
   }
 
   function setPreset(preset: NebulaPreset): void {
@@ -317,6 +326,7 @@ export function createNebula(container: HTMLElement, onPick: (pick: NebulaPick) 
     controls.enablePan = orbit;
     controls.enableZoom = true;
     marquee.style.display = 'none';
+    hideTooltip();
   }
 
   function localPoint(event: PointerEvent): { x: number; y: number } {
@@ -324,16 +334,45 @@ export function createNebula(container: HTMLElement, onPick: (pick: NebulaPick) 
     return { x: event.clientX - rect.left, y: event.clientY - rect.top };
   }
 
-  function pick(x: number, y: number): void {
+  /** 光标位置 → 命中的聚合点；框选、点选、hover 共用同一套拾取（阈值同上） */
+  function hitAt(x: number, y: number): ServiceTimeCell | null {
     const el = renderer.domElement;
     const ndc = new THREE.Vector2((x / el.clientWidth) * 2 - 1, -(y / el.clientHeight) * 2 + 1);
     raycaster.setFromCamera(ndc, camera);
     const hit = raycaster.intersectObject(cloud, false)[0];
-    if (!hit || hit.index === undefined) return;
-    const cell = cells[hit.index];
+    if (!hit || hit.index === undefined) return null;
+    return cells[hit.index] ?? null;
+  }
+
+  function pick(x: number, y: number): void {
+    const cell = hitAt(x, y);
     if (!cell) return;
     // 点选：该聚合点所属「服务 + 时间桶」（AC-8.4）
     onPick({ service: cell.service, from: cell.bucketStart, to: cell.bucketStart + layout.width });
+  }
+
+  function hideTooltip(): void {
+    tooltip.style.display = 'none';
+    renderer.domElement.style.cursor = '';
+  }
+
+  /** 悬停：把光标下的聚合点信息贴在容器内（FR-021 / T502） */
+  function updateHover(x: number, y: number): void {
+    const cell = hitAt(x, y);
+    if (!cell) {
+      hideTooltip();
+      return;
+    }
+    tooltip.textContent =
+      `${cell.service}\n${formatBucketLabel(cell.bucketStart)}\n` +
+      `命中 ${cell.count} 条 · 错误率 ${(cell.errorRate * 100).toFixed(1)}%`;
+    tooltip.style.display = 'block';
+    // 默认跟在光标右下，贴到边缘时往回收，避免被容器裁掉
+    const maxLeft = Math.max(0, container.clientWidth - tooltip.offsetWidth - 4);
+    const maxTop = Math.max(0, container.clientHeight - tooltip.offsetHeight - 4);
+    tooltip.style.left = `${Math.min(x + 12, maxLeft)}px`;
+    tooltip.style.top = `${Math.min(y + 12, maxTop)}px`;
+    renderer.domElement.style.cursor = 'pointer';
   }
 
   function boxSelect(x0: number, y0: number, x1: number, y1: number): void {
@@ -383,6 +422,7 @@ export function createNebula(container: HTMLElement, onPick: (pick: NebulaPick) 
   function onPointerDown(event: PointerEvent): void {
     if (event.button !== 0 || pointerId !== null) return;
     pointerId = event.pointerId;
+    hideTooltip(); // 按下即收起提示，旋转/框选时不残留
     const p = localPoint(event);
     startX = p.x;
     startY = p.y;
@@ -391,15 +431,26 @@ export function createNebula(container: HTMLElement, onPick: (pick: NebulaPick) 
   }
 
   function onPointerMove(event: PointerEvent): void {
-    if (pointerId !== event.pointerId) return;
+    // 没按下 = 悬停态：只做 hover 拾取（触屏没有悬停，直接跳过）
+    if (pointerId !== event.pointerId) {
+      if (event.pointerType === 'touch') return;
+      const p = localPoint(event);
+      updateHover(p.x, p.y);
+      return;
+    }
     const p = localPoint(event);
     if (!dragging && Math.hypot(p.x - startX, p.y - startY) > DRAG_THRESHOLD_PX) dragging = true;
     if (!dragging || mode !== 'box') return;
+    hideTooltip();
     marquee.style.display = 'block';
     marquee.style.left = `${Math.min(startX, p.x)}px`;
     marquee.style.top = `${Math.min(startY, p.y)}px`;
     marquee.style.width = `${Math.abs(p.x - startX)}px`;
     marquee.style.height = `${Math.abs(p.y - startY)}px`;
+  }
+
+  function onPointerLeave(): void {
+    hideTooltip();
   }
 
   function finishPointer(event: PointerEvent): void {
@@ -428,6 +479,7 @@ export function createNebula(container: HTMLElement, onPick: (pick: NebulaPick) 
   el.addEventListener('pointermove', onPointerMove);
   el.addEventListener('pointerup', finishPointer);
   el.addEventListener('pointercancel', onPointerCancel);
+  el.addEventListener('pointerleave', onPointerLeave);
 
   resize();
   setPreset('reset');
@@ -446,6 +498,7 @@ export function createNebula(container: HTMLElement, onPick: (pick: NebulaPick) 
     el.removeEventListener('pointermove', onPointerMove);
     el.removeEventListener('pointerup', finishPointer);
     el.removeEventListener('pointercancel', onPointerCancel);
+    el.removeEventListener('pointerleave', onPointerLeave);
     controls.dispose();
     clearLabels();
     geometry.dispose();
@@ -459,6 +512,7 @@ export function createNebula(container: HTMLElement, onPick: (pick: NebulaPick) 
     el.remove();
     labelRenderer.domElement.remove();
     marquee.remove();
+    tooltip.remove();
   }
 
   return { setData, setPreset, setMode, dispose };

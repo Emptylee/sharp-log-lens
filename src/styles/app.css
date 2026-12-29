@@ -283,6 +283,16 @@ body {
   height: 260px;
 }
 
+/* ---------- 选中桶详情（T501） ---------- */
+
+.bucket-block {
+  margin-top: 8px;
+}
+
+.chart-mini {
+  height: 96px;
+}
+
 /* ---------- 过滤面板 ---------- */
 
 .filter-row {
@@ -490,6 +500,21 @@ body {
   pointer-events: none;
 }
 
+/* hover 拾取提示（T502）：内容来自日志，用纯文本 + 换行渲染 */
+.nebula-tooltip {
+  position: absolute;
+  z-index: 2;
+  padding: 4px 6px;
+  border: 1px solid #2a3546;
+  border-radius: 3px;
+  background: rgba(11, 14, 19, 0.9);
+  color: #c8cfda;
+  font-size: 10px;
+  line-height: 1.45;
+  white-space: pre-line;
+  pointer-events: none;
+}
+
 /* 工具栏：左侧「旋转/框选」模式，右侧预设视角；按钮共用一套样式 */
 .nebula-toolbar {
   display: flex;
@@ -499,6 +524,8 @@ body {
   margin-bottom: 6px;
 }
 
+/* 分段切换（热力图指标切换 T503）与星云工具栏按钮共用一套观感 */
+.seg-toggle,
 .nebula-group,
 .nebula-presets {
   display: flex;
@@ -506,7 +533,8 @@ body {
 }
 
 .nebula-toolbar button,
-.nebula-icon-button {
+.nebula-icon-button,
+.seg-toggle button {
   padding: 2px 6px;
   border: 1px solid #3a4150;
   border-radius: 3px;
@@ -518,11 +546,13 @@ body {
 }
 
 .nebula-toolbar button:hover,
-.nebula-icon-button:hover {
+.nebula-icon-button:hover,
+.seg-toggle button:hover {
   background: #2b323d;
 }
 
-.nebula-toolbar button.is-active {
+.nebula-toolbar button.is-active,
+.seg-toggle button.is-active {
   border-color: #2d6cdf;
   background: #24467e;
   color: #fff;

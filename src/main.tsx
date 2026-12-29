@@ -4,6 +4,7 @@ import { useDatasetStore } from './store/datasetStore';
 import { selectFilterState, useFilterStore } from './store/filterStore';
 import { useSelectionStore } from './store/selectionStore';
 import { useViewData } from './data/view-model';
+import { BucketDetail } from './views/BucketDetail';
 import { FilterPanel } from './views/FilterPanel';
 import { Heatmap } from './views/Heatmap';
 import { Histogram } from './views/Histogram';
@@ -73,6 +74,12 @@ function App() {
             <Waveform layout={view.waveLayout} counts={view.wave} hitCount={view.stats.hitCount} />
             <Heatmap heatmap={view.heatmap} />
             <LevelBar composition={view.composition} />
+            <BucketDetail
+              store={view.store}
+              hits={view.hits}
+              layout={view.layout}
+              histogram={view.histogram}
+            />
           </aside>
         ) : null}
         <main className="log-area">
