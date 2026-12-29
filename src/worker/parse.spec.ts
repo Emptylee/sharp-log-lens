@@ -166,3 +166,30 @@ describe('时间戳与级别原语', () => {
     expect(normalizeLevel(undefined)).toEqual({ code: LEVEL_INFO, unknown: true });
   });
 });
+
+// plan §8 D2：服务索引固定 Uint16Array。实现上与 plan 字面「降级为字符串数组」不同：
+// 服务数触顶后把多出的服务归入 'unknown'，保证索引始终落在 Uint16 内（见 checklist 偏差 Δ2）。
+describe('服务索引上限（plan §8 D2）', () => {
+  it('服务数触顶后归入 unknown，索引不溢出 Uint16', () => {
+    const builder = createColumnBuilder();
+    const total = 65_536 + 8;
+    for (let i = 0; i < total; i++) {
+      builder.add({
+        timestamp: 1000 + i,
+        levelCode: LEVEL_INFO,
+        unknownLevel: false,
+        service: `svc-${i}`,
+        message: 'm',
+      });
+    }
+    const store = builder.finish();
+
+    // 65535 个独立服务 + 1 个兜底的 'unknown'
+    expect(store.count).toBe(total);
+    expect(store.serviceNames.length).toBe(65_536);
+    expect(store.serviceNames[65_535]).toBe('unknown');
+    // 触顶行与之后的行都指向 'unknown'（下标 65535，仍在 Uint16 范围内）
+    expect(store.serviceIds[65_535]).toBe(65_535);
+    expect(store.serviceIds[total - 1]).toBe(65_535);
+  });
+});

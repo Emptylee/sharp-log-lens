@@ -30,6 +30,7 @@ function filter(overrides: Partial<FilterState> = {}): FilterState {
   return {
     levels: new Set<Level>(['ERROR', 'WARN', 'INFO', 'DEBUG']),
     keyword: '',
+    caseSensitive: false,
     timeFrom: null,
     timeTo: null,
     service: null,
@@ -74,6 +75,19 @@ describe('computeHits', () => {
     const hits = computeHits(store, filter({ keyword: 'response' }));
 
     expect([...hits.indices]).toEqual([1]);
+  });
+
+  it('caseSensitive 打开时区分大小写（spec §5.4 的开关）', () => {
+    // 不敏感时 'ERROR' 命中 row3 的 "No timestamp error"；打开开关后不再命中
+    expect(computeHits(store, filter({ keyword: 'ERROR' })).hitCount).toBe(1);
+    expect(computeHits(store, filter({ keyword: 'ERROR', caseSensitive: true })).hitCount).toBe(0);
+    expect([...computeHits(store, filter({ keyword: 'error', caseSensitive: true })).indices]).toEqual([3]);
+  });
+
+  it('caseSensitive 只影响关键词，其余条件不变', () => {
+    const hits = computeHits(store, filter({ keyword: 'Handled', caseSensitive: true, service: 'api' }));
+
+    expect([...hits.indices]).toEqual([2]);
   });
 
   it('时间范围过滤：无时间戳行在有时间过滤时不命中（AC-3.3）', () => {
@@ -149,5 +163,14 @@ describe('关键词：字节池快路径 vs 字符串回退', () => {
 
   it('无匹配时返回零命中', () => {
     expect(computeHits(uni, filter({ keyword: 'not-there' })).hitCount).toBe(0);
+  });
+
+  it('caseSensitive 下 ASCII 关键词走字节路径且区分大小写', () => {
+    // 不敏感时 'TIMEOUT' 命中 row0 与 row2；区分大小写只命中 row2 的 CLIENT_TIMEOUT
+    expect([...computeHits(uni, filter({ keyword: 'TIMEOUT', caseSensitive: true })).indices]).toEqual([2]);
+  });
+
+  it('caseSensitive 下非 ASCII 关键词走字符串回退路径仍能命中', () => {
+    expect([...computeHits(uni, filter({ keyword: '日志', caseSensitive: true })).indices]).toEqual([1, 3]);
   });
 });

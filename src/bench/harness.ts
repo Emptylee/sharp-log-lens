@@ -70,6 +70,7 @@ function baseFilter(overrides: Partial<FilterState>): FilterState {
   return {
     levels: new Set(ALL_LEVELS),
     keyword: '',
+    caseSensitive: false,
     timeFrom: null,
     timeTo: null,
     service: null,

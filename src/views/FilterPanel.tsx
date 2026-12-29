@@ -11,11 +11,13 @@ const KEYWORD_DEBOUNCE_MS = 250;
 export function FilterPanel({ serviceNames }: { serviceNames: string[] }) {
   const levels = useFilterStore((s) => s.levels);
   const keyword = useFilterStore((s) => s.keyword);
+  const caseSensitive = useFilterStore((s) => s.caseSensitive);
   const timeFrom = useFilterStore((s) => s.timeFrom);
   const timeTo = useFilterStore((s) => s.timeTo);
   const service = useFilterStore((s) => s.service);
   const toggleLevel = useFilterStore((s) => s.toggleLevel);
   const setKeyword = useFilterStore((s) => s.setKeyword);
+  const setCaseSensitive = useFilterStore((s) => s.setCaseSensitive);
   const setTimeRange = useFilterStore((s) => s.setTimeRange);
   const setService = useFilterStore((s) => s.setService);
   const reset = useFilterStore((s) => s.reset);
@@ -60,10 +62,18 @@ export function FilterPanel({ serviceNames }: { serviceNames: string[] }) {
         <input
           type="text"
           className="filter-input"
-          placeholder="消息子串，大小写不敏感"
+          placeholder={caseSensitive ? '消息子串，区分大小写' : '消息子串，大小写不敏感'}
           value={keywordDraft}
           onChange={(event) => setKeywordDraft(event.target.value)}
         />
+        <label className="filter-check">
+          <input
+            type="checkbox"
+            checked={caseSensitive}
+            onChange={(event) => setCaseSensitive(event.target.checked)}
+          />
+          <span>区分大小写</span>
+        </label>
       </div>
 
       <div className="filter-row">

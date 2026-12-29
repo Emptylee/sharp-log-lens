@@ -12,6 +12,8 @@ export interface FilterState {
   levels: Set<Level>;
   /** 空字符串 = 不限制 */
   keyword: string;
+  /** 关键词是否区分大小写；默认 false（spec §5.4「默认大小写不敏感，可配置」） */
+  caseSensitive: boolean;
   /** null = 不限制，单位 epoch ms */
   timeFrom: number | null;
   timeTo: number | null;
@@ -23,6 +25,7 @@ interface FilterActions {
   toggleLevel(level: Level): void;
   setLevels(levels: Level[]): void;
   setKeyword(keyword: string): void;
+  setCaseSensitive(caseSensitive: boolean): void;
   setTimeRange(from: number | null, to: number | null): void;
   setService(service: string | null): void;
   reset(): void;
@@ -34,6 +37,7 @@ function initialFilterState(): FilterState {
   return {
     levels: new Set(ALL_LEVELS),
     keyword: '',
+    caseSensitive: false,
     timeFrom: null,
     timeTo: null,
     service: null,
@@ -58,6 +62,8 @@ export const useFilterStore = create<FilterStore>((set) => ({
 
   setKeyword: (keyword) => set({ keyword }),
 
+  setCaseSensitive: (caseSensitive) => set({ caseSensitive }),
+
   setTimeRange: (from, to) => set({ timeFrom: from, timeTo: to }),
 
   setService: (service) => set({ service }),
@@ -69,6 +75,7 @@ export const useFilterStore = create<FilterStore>((set) => ({
 export const selectFilterState = (state: FilterStore): FilterState => ({
   levels: state.levels,
   keyword: state.keyword,
+  caseSensitive: state.caseSensitive,
   timeFrom: state.timeFrom,
   timeTo: state.timeTo,
   service: state.service,

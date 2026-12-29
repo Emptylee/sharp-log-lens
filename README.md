@@ -40,18 +40,18 @@ Anyone on the hook for a production incident — on-call engineers, SREs, suppor
 
 **Move through a million lines.** The list renders only what is on screen, so even a 1,000,000-line file scrolls like a feed.
 
-**Narrow down with four filters.** Combine them freely — level (ERROR / WARN / INFO / DEBUG), a case-insensitive keyword, a time range, and a service.
+**Narrow down with four filters.** Combine them freely — level (ERROR / WARN / INFO / DEBUG), a keyword, a time range, and a service. The keyword is case-insensitive by default; tick **Case sensitive** to match exactly.
 
 **See the shape of the file.** Total rows, matched rows, error rate, and the time span stay in view, along with a count of lines that could not be parsed.
 
 **Let the charts point you to the problem.**
 
 - **Time histogram** — stacked levels with an error-rate line. Drag across it to pick a time range.
-- **Service × time heatmap** — the 10 noisiest services, colored by error rate. Click a cell, or box-select an area.
+- **Service × time heatmap** — the 10 noisiest services. Switch the coloring between error rate and log volume, and drag the legend handles to dim everything outside a range you care about. Click a cell, or box-select an area.
 - **Error waveform** — errors plotted per second, spikes intact: a one-second burst stays visible even in a million-point file.
 - **Level bar** — click a segment to turn that level on or off.
 
-**Follow the trail.** Every chart and the list share one filter state, so a single click narrows the whole view at once. Click a log line and its time bucket and service light up together.
+**Follow the trail.** Every chart and the list share one filter state, so a single click narrows the whole view at once. Click a log line and its time bucket and service light up together — plus a **bucket detail** panel with the top services in that time bucket and the trend around it. In the nebula navigator, hover a point to see which service and time bucket it stands for.
 
 ### Quick start
 
@@ -128,18 +128,18 @@ npm run typecheck  # type check only
 
 **在百万行里自由移动。** 列表只渲染屏幕上可见的部分，100 万行的文件也能像刷信息流一样滚动。
 
-**四个过滤条件，随便组合。** 级别（ERROR / WARN / INFO / DEBUG）、大小写不敏感的关键词、时间范围、服务。
+**四个过滤条件，随便组合。** 级别（ERROR / WARN / INFO / DEBUG）、关键词、时间范围、服务。关键词默认大小写不敏感，勾选**区分大小写**即按原样匹配。
 
 **一眼看清文件的状况。** 总行数、命中行数、错误率、时间跨度始终可见，另附无法解析的行数。
 
 **让图表告诉你问题在哪。**
 
 - **时间直方图** —— 堆叠级别 + 错误率折线，横向拖拽即可刷选一段时间。
-- **服务 × 时间热力图** —— 错误最多的 10 个服务，按错误率着色，可点单元或矩形框选。
+- **服务 × 时间热力图** —— 错误最多的 10 个服务；着色指标可在**错误率 / 日志量**间切换，拖拽图例两端把手可把不关心的区间变灰。可点单元，也可矩形框选。
 - **错误数波形** —— 按秒呈现错误数，毛刺不丢：哪怕文件里有百万个点，某一秒的突增也依然看得见。
 - **级别构成条** —— 点某一段即可开关该级别。
 
-**顺着线索走。** 所有图表与列表共用同一份过滤状态，一次点击就能收窄整个界面；点某一行日志，它所属的时间桶和服务会一起高亮。
+**顺着线索走。** 所有图表与列表共用同一份过滤状态，一次点击就能收窄整个界面；点某一行日志，它所属的时间桶和服务会一起高亮，并在下方展开**选中桶详情**（该桶的 Top 服务 + 前后桶趋势）。星云导航器里把光标停在某个点上，会显示它代表的服务与时间桶。
 
 ### 快速开始
 

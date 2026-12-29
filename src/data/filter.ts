@@ -40,6 +40,32 @@ function asciiLower(byte: number): number {
 }
 
 /**
+ * 在 UTF-8 字节池的 [start, end) 区间内做「区分大小写」子串查找（spec §5.4 的开关打开时）。
+ *
+ * 与 `poolIncludesIgnoreCase` 共用同一条前提：UTF-8 多字节序列里续字节恒为 0x80~0xBF、
+ * 首字节恒 ≥ 0xC0，故 ASCII 字节绝不会出现在多字节字符内部，字节级匹配与字符级匹配等价。
+ */
+function poolIncludes(
+  pool: Uint8Array,
+  start: number,
+  end: number,
+  needle: Uint8Array,
+): boolean {
+  const n = needle.length;
+  if (n === 0) return true;
+  const last = end - n;
+  const first = needle[0];
+  outer: for (let i = start; i <= last; i++) {
+    if (pool[i] !== first) continue;
+    for (let k = 1; k < n; k++) {
+      if (pool[i + k] !== needle[k]) continue outer;
+    }
+    return true;
+  }
+  return false;
+}
+
+/**
  * 在 UTF-8 字节池的 [start, end) 区间内做「大小写不敏感子串查找」。
  *
  * 为什么可以不先 `TextDecoder.decode` 成字符串：
@@ -90,7 +116,8 @@ export interface ComputeHitsOptions {
 /**
  * 求四类条件的交集（spec §5.2）。
  * - levels 为空集合 = 零命中（AC-3.1）
- * - keyword 空串 = 不限制；否则对 message 做大小写不敏感的子串匹配（spec §5.4）
+ * - keyword 空串 = 不限制；否则对 message 做子串匹配，
+ *   默认大小写不敏感，`caseSensitive` 为 true 时区分大小写（spec §5.4）
  * - timeFrom / timeTo 任一为 null 表示该端不限制；无时间戳行在有时间过滤时不命中（spec §7）
  * - service 为 null = 不限制
  */
@@ -108,9 +135,18 @@ export function computeHits(
     for (const level of filter.levels) levelMask[LEVEL_CODE[level]] = true;
   }
 
-  const keyword = filter.keyword.length === 0 ? null : filter.keyword.toLowerCase();
+  const caseSensitive = filter.caseSensitive;
+  // 不敏感时先把关键词折叠为小写，与字节快路径的逐字节折叠口径一致
+  const keyword =
+    filter.keyword.length === 0
+      ? null
+      : caseSensitive
+        ? filter.keyword
+        : filter.keyword.toLowerCase();
   // ASCII 关键词走字节池快路径（跳过全量 decode）；含非 ASCII 时回退字符串路径
   const keywordNeedle = keyword !== null && isAscii(keyword) ? asciiNeedle(keyword) : null;
+  // 字节扫描函数按开关二选一，避免在百万行循环里重复判断
+  const scanPool = caseSensitive ? poolIncludes : poolIncludesIgnoreCase;
   const serviceId = filter.service === null ? -1 : store.serviceNames.indexOf(filter.service);
   // 选了服务名但数据里没有该服务 → 零命中，不必遍历
   if (filter.service !== null && serviceId < 0) return EMPTY_HITS;
@@ -141,8 +177,10 @@ export function computeHits(
     if (keyword !== null) {
       const matched =
         keywordNeedle !== null
-          ? poolIncludesIgnoreCase(messagePool, messageOffsets[i], messageOffsets[i + 1], keywordNeedle)
-          : decodeMessage(store, i).toLowerCase().includes(keyword);
+          ? scanPool(messagePool, messageOffsets[i], messageOffsets[i + 1], keywordNeedle)
+          : caseSensitive
+            ? decodeMessage(store, i).includes(keyword)
+            : decodeMessage(store, i).toLowerCase().includes(keyword);
       if (!matched) continue;
     }
 
