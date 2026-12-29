@@ -292,6 +292,16 @@ body {
 
 /* ---------- 选中桶详情（T501） ---------- */
 
+/* 选中行摘要：桶级图表不随行变化，靠这行体现「点了哪条」；过长截断，全文在 title 里 */
+.row-preview {
+  margin: 0 0 6px;
+  color: #c8cfda;
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .bucket-block {
   margin-top: 8px;
 }
