@@ -106,6 +106,21 @@ describe('NDJSON 解析', () => {
     expect(store.count).toBe(2);
     expect(store.unparsedCount).toBe(0);
   });
+
+  it('空文件：零行、零未解析、无时间范围，不抛错（spec §7）', () => {
+    const ndjson = parseNdjsonInChunks('', 5);
+    expect(ndjson.count).toBe(0);
+    expect(ndjson.unparsedCount).toBe(0);
+    expect(ndjson.serviceNames).toEqual([]);
+    expect(ndjson.timeRange).toBeNull();
+
+    const csvBuilder = createColumnBuilder();
+    const csv = createCsvParser(csvBuilder);
+    csv.push('', true);
+    const csvStore = csvBuilder.finish();
+    expect(csvStore.count).toBe(0);
+    expect(csvStore.serviceNames).toEqual([]);
+  });
 });
 
 describe('CSV 解析', () => {

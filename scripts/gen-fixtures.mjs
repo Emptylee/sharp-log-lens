@@ -10,7 +10,7 @@
 import { createWriteStream } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import { once } from 'node:events';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -124,10 +124,11 @@ async function writeChunked(stream, lines) {
  * @param {string} file 目标文件名
  * @param {number} rows 行数
  * @param {number} seed 随机种子
+ * @param {string} outDir 输出目录，默认 public/fixtures
  */
-export async function generateNdjson(file, rows, seed = SEED) {
+export async function generateNdjson(file, rows, seed = SEED, outDir = OUT_DIR) {
   const rng = mulberry32(seed);
-  const out = join(OUT_DIR, file);
+  const out = join(outDir, file);
   const stream = createWriteStream(out);
   let buf = '';
   let written = 0;
@@ -156,9 +157,9 @@ export async function generateNdjson(file, rows, seed = SEED) {
 /**
  * 生成一份 CSV（统一字段名，便于验证另一种解析路径）。
  */
-export async function generateCsv(file, rows, seed = SEED) {
+export async function generateCsv(file, rows, seed = SEED, outDir = OUT_DIR) {
   const rng = mulberry32(seed + 1);
-  const out = join(OUT_DIR, file);
+  const out = join(outDir, file);
   const stream = createWriteStream(out);
   await writeChunked(stream, 'timestamp,level,service,message\n');
 
@@ -184,6 +185,9 @@ export async function generateCsv(file, rows, seed = SEED) {
   return { file, rows };
 }
 
+/** 供校验脚本复用：导出目标目录与固定种子 */
+export { OUT_DIR, SEED };
+
 async function main() {
   await mkdir(OUT_DIR, { recursive: true });
   const t0 = Date.now();
@@ -199,7 +203,10 @@ async function main() {
   console.log(`完成，用时 ${secs}s，输出目录：public/fixtures/`);
 }
 
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+// 仅在作为入口直接运行时才生成；被 import 时只暴露生成函数（供校验脚本复用）
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main().catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
+}
