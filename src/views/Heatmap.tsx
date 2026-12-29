@@ -146,6 +146,15 @@ function HeatmapChart({ heatmap }: { heatmap: HeatmapData }) {
         setTimeRange(bucketStart, bucketStart + current.layout.width);
       });
 
+      // toolbox 的「清除选择」派发的是 brush 事件（command:'clear'），**不会**触发 brushEnd，
+      // 所以必须单独监听；否则只清掉图上刷选框、过滤状态（时间/服务）还留着，
+      // 用户视角就是「清除选择无效」。
+      chart.on('brush', (params: unknown) => {
+        if ((params as { command?: string }).command !== 'clear') return;
+        setTimeRange(null, null);
+        setService(null);
+      });
+
       chart.on('brushEnd', (params: unknown) => {
         const areas = (params as { areas?: Array<{ coordRange?: number[][] }> }).areas;
         const range = areas?.[0]?.coordRange;

@@ -16,6 +16,7 @@ import {
   type TimeBucket,
 } from './aggregate';
 import type { ColumnStore } from './columnar';
+import { aggregateErrorWave, waveLayout } from './waveform';
 
 export interface Stats {
   total: number;
@@ -31,6 +32,10 @@ export interface ViewData {
   histogram: TimeBucket[];
   heatmap: HeatmapData;
   composition: LevelComposition[];
+  /** 波形的按秒分桶布局，与直方图 60~200 桶解耦 */
+  waveLayout: BucketLayout;
+  /** 各波形桶的 ERROR 条数（稠密序列，绘制前再 min/max 抽稀） */
+  wave: Float64Array;
   stats: Stats;
 }
 
@@ -48,6 +53,9 @@ export function useViewData(): ViewData | null {
     const heatmap = aggregateHeatmap(store, hits, layout, services);
     // 构成条忽略级别条件，否则取消勾选后该级别会消失（spec §5.6）
     const composition = aggregateLevelComposition(store, computeHits(store, filter, { ignoreLevels: true }));
+    // 波形复用同一次命中结果，按秒分桶（spec §5.6）
+    const waveLayoutResult = waveLayout(store.timeRange);
+    const wave = aggregateErrorWave(store, hits, waveLayoutResult);
 
     return {
       store,
@@ -56,6 +64,8 @@ export function useViewData(): ViewData | null {
       histogram,
       heatmap,
       composition,
+      waveLayout: waveLayoutResult,
+      wave,
       stats: {
         total: store.count,
         hitCount: hits.hitCount,

@@ -96,11 +96,16 @@ function HistogramChart({ histogram }: { histogram: TimeBucket[] }) {
         throttleDelay: 300,
       },
       toolbox: {
-        right: 2,
+        left: 2,
         top: 0,
-        itemSize: 12,
-        iconStyle: { borderColor: '#8b93a1' },
-        feature: { brush: { type: ['lineX', 'clear'] } },
+        itemSize: 14,
+        iconStyle: { borderColor: '#a7b0bf' },
+        feature: {
+          brush: {
+            type: ['lineX'],
+            title: { lineX: '在图上拖拽刷选时间段' },
+          },
+        },
       },
       series: [...levelSeries, rateSeries],
     };
@@ -108,6 +113,16 @@ function HistogramChart({ histogram }: { histogram: TimeBucket[] }) {
 
   const setup = useCallback(
     (chart: EChartsType) => {
+      // 默认就武装刷子：不必先点图标，直接在图上拖拽即选时间段。
+      // 等一帧是因为 takeGlobalCursor 依赖 setOption 之后的坐标系，早于它调用会失效。
+      requestAnimationFrame(() => {
+        chart.dispatchAction({
+          type: 'takeGlobalCursor',
+          key: 'brush',
+          brushOption: { brushType: 'lineX', brushMode: 'single' },
+        });
+      });
+
       chart.on('brushEnd', (params: unknown) => {
         const areas = (params as { areas?: Array<{ coordRange?: number[] }> }).areas;
         const range = areas?.[0]?.coordRange;
@@ -129,7 +144,7 @@ function HistogramChart({ histogram }: { histogram: TimeBucket[] }) {
   const { containerRef } = useChart(option, setup);
   return (
     <section className="panel">
-      <h2 className="panel-title">时间直方图（用左上角刷子拖拽选时间段）</h2>
+      <h2 className="panel-title">时间直方图（在图上拖拽，或点左上角刷子选时间段）</h2>
       <div ref={containerRef} className="chart" />
     </section>
   );

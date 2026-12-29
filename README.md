@@ -2,9 +2,10 @@
 
 # sharp-log-lens
 
-### Open 100 MB of logs. Find the anomaly in seconds.
+### A large-log viewer that runs entirely in your browser
 
-**Local-first · no upload · no login · no backend**
+**Open a 100 MB log dump. Find the anomaly in seconds.**
+No upload · no login · no backend.
 
 [English](#english) · [简体中文](#简体中文)
 
@@ -19,50 +20,62 @@
 
 ## English
 
-### Why sharp-log-lens
+### What it is
 
-You pulled 50–100 MB of logs from production. A text editor chokes. Uploading them to a log platform means a login, an approval, or a privacy review you'd rather avoid.
+**sharp-log-lens is a large-log viewer for the browser.** Point it at a big log file on your own disk and start exploring — nothing is uploaded, there is no login, and there is no server.
 
-**sharp-log-lens is the middle path: open the file right in your browser, and find out which time range, which service, and which error lines are the problem.**
+It exists for one situation: production hands you a 50–100 MB log dump, your text editor is already choking, and sending the file to a log platform means a login, an approval, or a privacy review you would rather avoid.
 
-### Features
+### Who it's for
 
-- **Open NDJSON / CSV locally** — pick a file or drag & drop it onto the page. Nothing is uploaded.
-- **Smooth on large files** — parsing streams in chunks on a background thread, so the page stays responsive. Live progress, cancel anytime.
-- **Instant scrolling** — a virtualized list keeps only the rows near the viewport, so 1M lines scroll like a feed.
-- **Four filters, freely combined** — level (ERROR / WARN / INFO / DEBUG), keyword (case-insensitive substring), time range, and service.
-- **Live stats** — total rows, matched rows, error rate, time span, plus counts of unparsed / no-timestamp / unknown-level lines.
-- **2D diagnostics panel**
-  - **Time histogram** — stacked levels + an error-rate line; drag to select a time range.
-  - **Service × time heatmap** — top 10 services, colored by error rate; click a cell or box-select.
-  - **Level composition bar** — click a segment to toggle that level on or off.
-- **Everything is linked** — the charts and the log list share a single filter state. Click a log row to highlight its time bucket and service.
-- **Reproducible sample data** — a fixed-seed generator produces the exact same dataset every run.
+Anyone on the hook for a production incident — on-call engineers, SREs, support and QA. The tool answers three questions, fast:
 
-### Highlights
+- **When** did it go wrong?
+- **Which service** went wrong?
+- **Which lines** are the errors?
 
-- **Local-first by design.** No backend, no login, no upload. Your logs never leave your device.
-- **Built for 100 MB / 1M rows.** Scrolling stays smooth and the DOM stays small, no matter how big the file is.
-- **A single source of truth.** Every chart and the list read from the same computed result, so the numbers never disagree.
-- **Install nothing.** It runs in the browser and deploys as plain static files.
+### What you can do
+
+**Open big files locally.** Choose an NDJSON or CSV file, or drag it onto the page. Parsing happens on your machine; the file never leaves your device. A progress bar tracks the work, and you can cancel at any time.
+
+**Move through a million lines.** The list renders only what is on screen, so even a 1,000,000-line file scrolls like a feed.
+
+**Narrow down with four filters.** Combine them freely — level (ERROR / WARN / INFO / DEBUG), a case-insensitive keyword, a time range, and a service.
+
+**See the shape of the file.** Total rows, matched rows, error rate, and the time span stay in view, along with a count of lines that could not be parsed.
+
+**Let the charts point you to the problem.**
+
+- **Time histogram** — stacked levels with an error-rate line. Drag across it to pick a time range.
+- **Service × time heatmap** — the 10 noisiest services, colored by error rate. Click a cell, or box-select an area.
+- **Error waveform** — errors plotted per second, spikes intact: a one-second burst stays visible even in a million-point file.
+- **Level bar** — click a segment to turn that level on or off.
+
+**Follow the trail.** Every chart and the list share one filter state, so a single click narrows the whole view at once. Click a log line and its time bucket and service light up together.
 
 ### Quick start
 
 Requires **Node.js 18+**.
 
 ```bash
-# install dependencies
-npm install
-
-# start the dev server (prints a local URL, e.g. http://localhost:5173)
-npm run dev
+npm install     # install dependencies
+npm run dev     # start the dev server (prints a local URL, e.g. http://localhost:5173)
 ```
 
-Then **drag a log file onto the page**, or click the “Open log file” button.
+Then **drag a log file onto the page**, or click **Open log file**.
 
-#### Try it with sample data
+### A typical session
 
-Reproducible samples live in `public/fixtures/`:
+1. **Drop the file in** and watch the parse progress.
+2. **Get the lay of the land** — open the **nebula navigator**, a 3D point cloud of the whole log, and brush the cluster that looks off. It sets the same time and service filters as everything else.
+3. **Or narrow the timeline** on the histogram, and brush a range.
+4. **See which service lit up** on the heatmap, and click it.
+5. **Check the level bar** to see which severity dominates.
+6. **Click a line** to read the raw entry.
+
+### Sample data
+
+Reproducible fixtures live in `public/fixtures/`:
 
 | File | Size |
 | --- | --- |
@@ -71,41 +84,21 @@ Reproducible samples live in `public/fixtures/`:
 | `sample-100k.csv` | 100,000 rows (CSV) |
 | `sample-1m.ndjson` | 1,000,000 rows |
 
-Regenerate them (same seed → same data) with:
+Regenerate them (same seed → same data):
 
 ```bash
 npm run gen:fixtures
 ```
 
-#### Other commands
+### Commands
 
 ```bash
-npm run build      # static type check + production build into dist/
+npm run dev        # dev server
+npm run build      # type check + production build into dist/
 npm run preview    # serve the production build locally
-npm test           # run unit tests
-npm run typecheck  # static type check only
+npm test           # unit tests
+npm run typecheck  # type check only
 ```
-
-### Typical workflow
-
-1. **Time histogram** — spot which time range looks abnormal.
-2. **Brush that range** — the heatmap and the list narrow down.
-3. **Service × time heatmap** — see which service went wrong.
-4. **Click a cell or a service name** — filter by that service and time bucket.
-5. **Level bar** — see which severity dominates.
-6. **Click a log line** — drill down to the exact row.
-
-### Roadmap
-
-- [x] Local parsing + virtualized log list
-- [x] Filters, stats, and the 2D diagnostics panel (histogram / heatmap / level bar) with cross-linking
-- [ ] Nebula navigator — an aggregated point cloud with preset cameras and brush-to-filter, plus a graceful fallback when WebGL is unavailable
-- [ ] Benchmark harness and a published performance baseline
-- [ ] Bucket detail — top services and a mini trend for the selected bucket
-
-### Not in scope
-
-No login, backend, or database. No online log-upload platform. No query language or complex regex. No multi-file merging. No per-row 3D point cloud.
 
 ### License
 
@@ -115,50 +108,62 @@ No login, backend, or database. No online log-upload platform. No query language
 
 ## 简体中文
 
-### 为什么需要 sharp-log-lens
+### 它是什么
 
-线上捞下来 50–100 MB 日志，文本编辑器打开就卡；上传到日志平台又要登录、审批，或者干脆有隐私顾虑。
+**sharp-log-lens 是一个跑在浏览器里的大日志查看器。** 指向你本机的一个大日志文件，立刻就能浏览——不上传、不登录、不依赖服务器。
 
-**sharp-log-lens 走的是中间路线：直接在浏览器里打开文件，看清楚到底哪段时间、哪个服务、哪些错误行出了问题。**
+它只解决一个场景：线上给你捞下来一份 50–100 MB 的日志，文本编辑器已经卡住，而上传到日志平台又要登录、审批，或者干脆有隐私顾虑。
 
-### 功能
+### 给谁用
 
-- **本地打开 NDJSON / CSV** —— 选择文件，或把文件拖到页面上。全程不上传。
-- **大文件不卡** —— 解析在后台线程分块流式进行，页面始终保持可交互；有实时进度，随时可取消。
-- **滚动丝滑** —— 虚拟列表只为视口附近的行走 DOM，100 万行也能像刷信息流一样滚。
-- **四个过滤条件，随便组合** —— 级别（ERROR / WARN / INFO / DEBUG）、关键词（大小写不敏感的子串）、时间范围、服务。
-- **实时统计** —— 总行数、命中行数、错误率、时间跨度，以及未解析 / 无时间戳 / 未知级别的计数。
-- **2D 诊断面板**
-  - **时间直方图** —— 堆叠级别 + 错误率折线，拖拽即可刷选时间段。
-  - **服务 × 时间热力图** —— 错误数 Top 10 服务，按错误率着色，可点单元或矩形框选。
-  - **级别构成条** —— 点某一段即可切换该级别的过滤。
-- **全局联动** —— 所有图表与日志列表共用同一份过滤状态；点某一行日志，它所属的时间桶和服务会一起高亮。
-- **可复现的样例数据** —— 固定种子生成器，每次运行产出完全一致的数据集。
+任何一个要处理线上故障的人——值班工程师、SRE、支持与测试。它要快速回答三个问题：
 
-### 亮点
+- 什么**时间**出的问题？
+- 哪个**服务**出的问题？
+- 具体是**哪几行**报错？
 
-- **本地优先。** 无后端、无登录、无上传，日志永远不离开你的设备。
-- **为 100 MB / 100 万行而做。** 无论文件多大，滚动依然顺滑、DOM 始终很少。
-- **单一数据源。** 图表与列表吃的是同一份计算结果，数字永远对得上。
-- **零安装。** 在浏览器里运行，也能作为纯静态文件部署。
+### 能做什么
+
+**本地打开大文件。** 选择或拖入一个 NDJSON / CSV 文件，解析在你本机进行，文件不会离开你的设备；有进度显示，随时可取消。
+
+**在百万行里自由移动。** 列表只渲染屏幕上可见的部分，100 万行的文件也能像刷信息流一样滚动。
+
+**四个过滤条件，随便组合。** 级别（ERROR / WARN / INFO / DEBUG）、大小写不敏感的关键词、时间范围、服务。
+
+**一眼看清文件的状况。** 总行数、命中行数、错误率、时间跨度始终可见，另附无法解析的行数。
+
+**让图表告诉你问题在哪。**
+
+- **时间直方图** —— 堆叠级别 + 错误率折线，横向拖拽即可刷选一段时间。
+- **服务 × 时间热力图** —— 错误最多的 10 个服务，按错误率着色，可点单元或矩形框选。
+- **错误数波形** —— 按秒呈现错误数，毛刺不丢：哪怕文件里有百万个点，某一秒的突增也依然看得见。
+- **级别构成条** —— 点某一段即可开关该级别。
+
+**顺着线索走。** 所有图表与列表共用同一份过滤状态，一次点击就能收窄整个界面；点某一行日志，它所属的时间桶和服务会一起高亮。
 
 ### 快速开始
 
 需要 **Node.js 18+**。
 
 ```bash
-# 安装依赖
-npm install
-
-# 启动开发服务器（会打印本地地址，例如 http://localhost:5173）
-npm run dev
+npm install     # 安装依赖
+npm run dev     # 启动开发服务器（会打印本地地址，例如 http://localhost:5173）
 ```
 
-然后把**日志文件拖到页面上**，或点击「打开日志文件」按钮。
+然后把**日志文件拖到页面上**，或点击**打开日志文件**。
 
-#### 用样例数据试用
+### 一次典型排查
 
-可复现的样例在 `public/fixtures/`：
+1. **把文件拖进来**，看解析进度。
+2. **先看全局** —— 打开**星云导航器**，它用 3D 点云铺开整份日志；直接框选看起来不对的那一团，它会写入和其它视图一致的时间、服务过滤条件。
+3. **或者收窄时间线** —— 在直方图上拖拽刷选一段时间。
+4. **在热力图上看到哪个服务变亮了**，点它。
+5. **看级别构成条**，确认哪类错误最多。
+6. **点某一行**，查看原始日志内容。
+
+### 样例数据
+
+`public/fixtures/` 里是可复现的样例：
 
 | 文件 | 规模 |
 | --- | --- |
@@ -173,35 +178,15 @@ npm run dev
 npm run gen:fixtures
 ```
 
-#### 其它命令
+### 常用命令
 
 ```bash
-npm run build      # 静态类型检查 + 生产构建到 dist/
-npm run preview    # 本地预览生产构建产物
-npm test           # 运行单元测试
-npm run typecheck  # 只做静态类型检查
+npm run dev        # 开发服务器
+npm run build      # 类型检查 + 生产构建到 dist/
+npm run preview    # 本地预览生产构建
+npm test           # 单元测试
+npm run typecheck  # 只做类型检查
 ```
-
-### 典型排查流程
-
-1. **时间直方图** —— 先看哪段时间异常。
-2. **刷选那段时间** —— 热力图和列表随之收窄。
-3. **服务 × 时间热力图** —— 看是哪个服务出了问题。
-4. **点某个单元或服务名** —— 生成「该服务 + 该时间桶」的过滤条件。
-5. **级别构成条** —— 看哪类错误最多。
-6. **点某一行日志** —— 下钻到具体那一行。
-
-### 后续计划
-
-- [x] 本地解析 + 虚拟滚动日志列表
-- [x] 过滤、统计与 2D 诊断面板（直方图 / 热力图 / 构成条）及其联动
-- [ ] 星云导航器 —— 聚合点云 + 预设相机 + 框选写回过滤，WebGL 不可用时优雅回退
-- [ ] benchmark 工具链与公开的性能基线
-- [ ] 选中桶详情 —— Top 服务与迷你趋势
-
-### 明确不做
-
-不做登录、后端、数据库；不做在线日志上传平台；不做查询语言与复杂正则；不做多文件合并；不做单条日志的 3D 点云。
 
 ### 许可证
 

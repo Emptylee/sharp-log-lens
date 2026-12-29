@@ -9,7 +9,9 @@ import { Heatmap } from './views/Heatmap';
 import { Histogram } from './views/Histogram';
 import { LevelBar } from './views/LevelBar';
 import { LogList } from './views/LogList';
+import { NebulaHost } from './views/nebula/NebulaHost';
 import { Toolbar } from './views/Toolbar';
+import { Waveform } from './views/Waveform';
 import './styles/app.css';
 
 /** 全局拖拽打开（AC-1.5）：与文件选择等价的入口 */
@@ -66,7 +68,9 @@ function App() {
         {view ? (
           <aside className="diagnostics">
             <FilterPanel serviceNames={view.store.serviceNames} />
+            <NebulaHost heatmap={view.heatmap} />
             <Histogram histogram={view.histogram} />
+            <Waveform layout={view.waveLayout} counts={view.wave} hitCount={view.stats.hitCount} />
             <Heatmap heatmap={view.heatmap} />
             <LevelBar composition={view.composition} />
           </aside>

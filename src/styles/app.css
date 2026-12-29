@@ -228,9 +228,10 @@ body {
 /* ---------- 2D 诊断面板 ---------- */
 
 .diagnostics {
-  flex: 0 0 460px;
-  width: 460px;
-  min-width: 0;
+  /* 图表区占屏宽约 42%，并给上下限：窄屏不至于挤压列表，宽屏也不无限拉长 */
+  flex: 0 0 42%;
+  min-width: 460px;
+  max-width: 860px;
   overflow-y: auto;
   border-right: 1px solid #2a2f38;
   padding: 10px;
@@ -394,3 +395,164 @@ body {
 .toolbar-stat-strong {
   color: #c8cdd6;
 }
+
+/* ---------- 星云导航器 ---------- */
+
+.nebula-stage {
+  position: relative;
+  height: 220px;
+  border-radius: 3px;
+  /* 深空底色 + 中心微亮，衬托发光点云的层次 */
+  background: radial-gradient(circle at 50% 42%, #171e2b 0%, #0b0e13 72%);
+  overflow: hidden;
+}
+
+.nebula-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+
+.nebula-stage[data-mode='orbit'] .nebula-canvas {
+  cursor: grab;
+}
+
+.nebula-stage[data-mode='orbit'] .nebula-canvas:active {
+  cursor: grabbing;
+}
+
+.nebula-stage[data-mode='box'] .nebula-canvas {
+  cursor: crosshair;
+}
+
+/* CSS2D 文字层：浮在画布之上但不拦截指针，旋转/框选仍由 canvas 处理 */
+.nebula-labels {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.nebula-label {
+  font-size: 10px;
+  line-height: 1;
+  white-space: nowrap;
+  pointer-events: none;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+}
+
+.nebula-label-axis {
+  font-size: 11px;
+  font-weight: 600;
+  color: #c8cdd6;
+}
+
+.nebula-label-tick {
+  color: #7f8a9a;
+}
+
+.nebula-cover {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-align: center;
+  padding: 12px;
+}
+
+.nebula-cover button {
+  padding: 5px 12px;
+  border: 1px solid #2d6cdf;
+  border-radius: 4px;
+  background: #2d6cdf;
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+
+.nebula-cover button:hover {
+  background: #3a7cf0;
+}
+
+.nebula-cover button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.nebula-marquee {
+  position: absolute;
+  border: 1px dashed #59b0ff;
+  background: rgba(89, 176, 255, 0.12);
+  pointer-events: none;
+}
+
+/* 工具栏：左侧「旋转/框选」模式，右侧预设视角；按钮共用一套样式 */
+.nebula-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.nebula-group,
+.nebula-presets {
+  display: flex;
+  gap: 4px;
+}
+
+.nebula-toolbar button,
+.nebula-icon-button {
+  padding: 2px 6px;
+  border: 1px solid #3a4150;
+  border-radius: 3px;
+  background: #232830;
+  color: #c8cdd6;
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.nebula-toolbar button:hover,
+.nebula-icon-button:hover {
+  background: #2b323d;
+}
+
+.nebula-toolbar button.is-active {
+  border-color: #2d6cdf;
+  background: #24467e;
+  color: #fff;
+}
+
+/* 坐标图例：把三维语义写清楚，避免「不知道什么意思」 */
+.nebula-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 6px 0 0;
+  font-size: 10px;
+  color: #7f8a9a;
+}
+
+/* 覆盖式全屏：不依赖 Fullscreen API，IDE 内嵌预览也能撑满页面；Esc 退出 */
+.nebula-panel.is-fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  padding: 12px;
+  border: 0;
+  border-radius: 0;
+  background: #0e1116;
+}
+
+.nebula-panel.is-fullscreen .nebula-stage {
+  flex: 1;
+  height: auto;
+}
+
