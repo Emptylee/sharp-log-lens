@@ -1,6 +1,6 @@
-// ② 服务 × 时间热力图（T206 / FR-011 / AC-5.1~5.4；T503 / FR-022 指标切换）
+// ② 服务 × 时间热力图（T206 / FR-011 / AC-5.1~5.4；T503 / FR-022 指标切换；T504 / FR-023 可交互图例）
 // heatmap + visualMap 着色 + 单元/服务名点击 + 矩形刷选
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { EChartsOption } from 'echarts';
 import type { EChartsType } from 'echarts/core';
 import type { HeatmapData, ServiceTimeCell } from '../data/aggregate';
@@ -42,9 +42,14 @@ function HeatmapChart({ heatmap }: { heatmap: HeatmapData }) {
   const setTimeRange = useFilterStore((s) => s.setTimeRange);
   const selection = useSelectionStore((s) => s.selection);
   const [metric, setMetric] = useState<HeatmapMetric>('errorRate');
+  const chartRef = useRef<EChartsType | null>(null);
 
   const heatmapRef = useRef(heatmap);
   heatmapRef.current = heatmap;
+
+  // 图例区间把手的上界：与 visualMap.max 同一口径（T504）
+  const rangeMax =
+    metric === 'errorRate' ? Math.max(heatmap.maxErrorRate * 100, 1) : Math.max(heatmap.maxCount, 1);
 
   const option = useMemo<EChartsOption>(() => {
     const { services, layout, cells, maxErrorRate, maxCount } = heatmap;
@@ -92,10 +97,13 @@ function HeatmapChart({ heatmap }: { heatmap: HeatmapData }) {
         axisLabel: { color: '#8b93a1', fontSize: 10 },
       },
       visualMap: {
-        // 静态图例（AC-5.4）；定标与文案随指标切换（FR-022）
+        // 可交互图例（FR-023 / T504）：两个把手可拖拽框定着色区间，
+        // 区间外的格子按 ECharts 的 inactive 样式变灰（不隐藏数据）。
+        // 只作用于热力图序列，免得选中高亮的白圈也被图例区间连坐。
+        seriesIndex: 0,
         min: 0,
         max: metric === 'errorRate' ? Math.max(maxErrorRate * 100, 1) : Math.max(maxCount, 1),
-        calculable: false,
+        calculable: true,
         orient: 'horizontal',
         left: 'center',
         bottom: 2,
@@ -143,6 +151,7 @@ function HeatmapChart({ heatmap }: { heatmap: HeatmapData }) {
 
   const setup = useCallback(
     (chart: EChartsType) => {
+      chartRef.current = chart;
       chart.on('click', (params: unknown) => {
         const current = heatmapRef.current;
         const p = params as { componentType?: string; seriesType?: string; value?: unknown };
@@ -204,25 +213,46 @@ function HeatmapChart({ heatmap }: { heatmap: HeatmapData }) {
   );
 
   const { containerRef } = useChart(option, setup);
+
+  // 把图例区间拉回全量（T504）；数据或指标一变，旧把手位置就没意义了，顺手复位
+  const resetRange = useCallback(() => {
+    chartRef.current?.dispatchAction({
+      type: 'selectDataRange',
+      visualMapIndex: 0,
+      selected: [0, rangeMax],
+    });
+  }, [rangeMax]);
+
+  // 声明在 useChart 之后：等它内部的 setOption 先跑，再复位区间
+  useEffect(() => {
+    resetRange();
+  }, [heatmap, metric, resetRange]);
+
   return (
     <section className="panel">
       <div className="panel-head">
         <h2 className="panel-title">服务 × 时间（错误数 Top 10）</h2>
-        <div className="seg-toggle" role="group" aria-label="着色指标">
-          {METRICS.map((item) => (
-            <button
-              key={item.key}
-              type="button"
-              className={metric === item.key ? 'is-active' : undefined}
-              aria-pressed={metric === item.key}
-              onClick={() => setMetric(item.key)}
-            >
-              {item.label}
-            </button>
-          ))}
+        <div className="head-actions">
+          <div className="seg-toggle" role="group" aria-label="着色指标">
+            {METRICS.map((item) => (
+              <button
+                key={item.key}
+                type="button"
+                className={metric === item.key ? 'is-active' : undefined}
+                aria-pressed={metric === item.key}
+                onClick={() => setMetric(item.key)}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+          <button type="button" className="mini-button" onClick={resetRange} title="把图例区间拉回全量">
+            重置区间
+          </button>
         </div>
       </div>
       <div ref={containerRef} className="chart chart-tall" />
+      <p className="panel-hint">拖拽图例两端把手可只看某个区间，区间外的格子会变灰（数据不丢）</p>
     </section>
   );
 }

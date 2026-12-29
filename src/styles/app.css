@@ -267,6 +267,13 @@ body {
   color: #8b93a1;
 }
 
+/* 面板头部右侧的操作区（指标切换 + 重置区间） */
+.head-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .panel-empty,
 .panel-hint {
   margin: 0;
@@ -534,7 +541,8 @@ body {
 
 .nebula-toolbar button,
 .nebula-icon-button,
-.seg-toggle button {
+.seg-toggle button,
+.mini-button {
   padding: 2px 6px;
   border: 1px solid #3a4150;
   border-radius: 3px;
@@ -547,7 +555,8 @@ body {
 
 .nebula-toolbar button:hover,
 .nebula-icon-button:hover,
-.seg-toggle button:hover {
+.seg-toggle button:hover,
+.mini-button:hover {
   background: #2b323d;
 }
 
