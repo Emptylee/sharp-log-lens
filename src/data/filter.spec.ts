@@ -113,3 +113,41 @@ describe('computeHits', () => {
     expect(hits.errorCount).toBe(1);
   });
 });
+
+// 关键词有两条路径：ASCII 走字节池扫描，非 ASCII 回退 decode（spec §6，benchmark.md §6.3）。
+// 这里用含中文的消息验证两条路径结果一致、且字节扫描不会跨多字节字符误配。
+function buildUnicodeStore(): ColumnStore {
+  const builder = createColumnBuilder();
+  const rows: Omit<LogRowInput, 'unknownLevel'>[] = [
+    { timestamp: 1000, levelCode: LEVEL_INFO, service: 'api', message: '连接超时 timeout 5000ms' },
+    { timestamp: 2000, levelCode: LEVEL_ERROR, service: 'api', message: '错误 error 日志' },
+    { timestamp: 3000, levelCode: LEVEL_WARN, service: 'api', message: 'CLIENT_TIMEOUT 出现' },
+    { timestamp: 4000, levelCode: LEVEL_INFO, service: 'api', message: '正常日志' },
+  ];
+  for (const r of rows) builder.add({ ...r, unknownLevel: false });
+  return builder.finish();
+}
+
+describe('关键词：字节池快路径 vs 字符串回退', () => {
+  const uni = buildUnicodeStore();
+
+  it('ASCII 关键词紧邻多字节字符仍正确命中（不跨字符误配）', () => {
+    expect([...computeHits(uni, filter({ keyword: 'error' })).indices]).toEqual([1]);
+  });
+
+  it('ASCII 关键词大小写不敏感（走字节路径）', () => {
+    expect([...computeHits(uni, filter({ keyword: 'TIMEOUT' })).indices]).toEqual([0, 2]);
+  });
+
+  it('ASCII 子串在消息中间命中', () => {
+    expect([...computeHits(uni, filter({ keyword: 'time' })).indices]).toEqual([0, 2]);
+  });
+
+  it('非 ASCII 关键词走回退路径并能命中', () => {
+    expect([...computeHits(uni, filter({ keyword: '日志' })).indices]).toEqual([1, 3]);
+  });
+
+  it('无匹配时返回零命中', () => {
+    expect(computeHits(uni, filter({ keyword: 'not-there' })).hitCount).toBe(0);
+  });
+});

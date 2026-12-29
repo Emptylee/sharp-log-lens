@@ -23,6 +23,62 @@ const LEVEL_CODE = Object.fromEntries(
 
 const EMPTY_HITS: HitResult = { indices: new Uint32Array(0), hitCount: 0, errorCount: 0 };
 
+/**
+ * 判断字符串是否全为 ASCII（码位 < 0x80）。
+ * 用于决定关键词能否走字节池快路径（见 `poolIncludesIgnoreCase`）。
+ */
+function isAscii(text: string): boolean {
+  for (let i = 0; i < text.length; i++) {
+    if (text.charCodeAt(i) >= 0x80) return false;
+  }
+  return true;
+}
+
+/** ASCII 大写 → 小写（仅处理 A-Z，其余原样） */
+function asciiLower(byte: number): number {
+  return byte >= 0x41 && byte <= 0x5a ? byte + 0x20 : byte;
+}
+
+/**
+ * 在 UTF-8 字节池的 [start, end) 区间内做「大小写不敏感子串查找」。
+ *
+ * 为什么可以不先 `TextDecoder.decode` 成字符串：
+ * UTF-8 的多字节序列中，续字节恒为 0x80~0xBF、首字节恒 ≥ 0xC0，
+ * 因此 ASCII 字节（< 0x80）绝不会出现在多字节字符内部——
+ * 对纯 ASCII 关键词做字节级匹配，与对字符做匹配完全等价。
+ * 这一步跳过了「百万次 decode + toLowerCase + 字符串分配」，
+ * 正是 spec §6「过滤响应 ≤200ms」的压力点（见 benchmark.md §6.3）。
+ *
+ * 已知局限：大小写折叠只覆盖 ASCII（A-Z）。消息里若含非 ASCII 大写字母
+ * （如 É），字节快路径不会折叠；此时关键词若含非 ASCII 会走字符串回退路径。
+ */
+function poolIncludesIgnoreCase(
+  pool: Uint8Array,
+  start: number,
+  end: number,
+  needle: Uint8Array,
+): boolean {
+  const n = needle.length;
+  if (n === 0) return true;
+  const last = end - n;
+  const first = needle[0];
+  outer: for (let i = start; i <= last; i++) {
+    if (asciiLower(pool[i]) !== first) continue;
+    for (let k = 1; k < n; k++) {
+      if (asciiLower(pool[i + k]) !== needle[k]) continue outer;
+    }
+    return true;
+  }
+  return false;
+}
+
+/** 把已小写的 ASCII 关键词转成字节序列 */
+function asciiNeedle(keyword: string): Uint8Array {
+  const out = new Uint8Array(keyword.length);
+  for (let i = 0; i < keyword.length; i++) out[i] = keyword.charCodeAt(i);
+  return out;
+}
+
 export interface ComputeHitsOptions {
   /**
    * 计算时忽略级别条件（spec §5.6）：级别构成条专用，
@@ -53,11 +109,13 @@ export function computeHits(
   }
 
   const keyword = filter.keyword.length === 0 ? null : filter.keyword.toLowerCase();
+  // ASCII 关键词走字节池快路径（跳过全量 decode）；含非 ASCII 时回退字符串路径
+  const keywordNeedle = keyword !== null && isAscii(keyword) ? asciiNeedle(keyword) : null;
   const serviceId = filter.service === null ? -1 : store.serviceNames.indexOf(filter.service);
   // 选了服务名但数据里没有该服务 → 零命中，不必遍历
   if (filter.service !== null && serviceId < 0) return EMPTY_HITS;
 
-  const { count, levels, serviceIds, timestamps } = store;
+  const { count, levels, serviceIds, timestamps, messagePool, messageOffsets } = store;
   const from = filter.timeFrom;
   const to = filter.timeTo;
   const hasTimeFilter = from !== null || to !== null;
@@ -78,8 +136,15 @@ export function computeHits(
       if (to !== null && ts > to) continue;
     }
 
-    // 关键词是唯一需要解码消息的路径；无关键词时整轮只碰 TypedArray（spec §6 过滤 ≤200ms）
-    if (keyword !== null && decodeMessage(store, i).toLowerCase().indexOf(keyword) === -1) continue;
+    // 关键词是唯一需要读取消息内容的路径：ASCII 关键词直接扫字节池，
+    // 非 ASCII 才回退 decode（spec §6 过滤 ≤200ms，见 benchmark.md §6.3）
+    if (keyword !== null) {
+      const matched =
+        keywordNeedle !== null
+          ? poolIncludesIgnoreCase(messagePool, messageOffsets[i], messageOffsets[i + 1], keywordNeedle)
+          : decodeMessage(store, i).toLowerCase().includes(keyword);
+      if (!matched) continue;
+    }
 
     indices[hitCount++] = i;
     if (level === LEVEL_ERROR) errorCount++;
